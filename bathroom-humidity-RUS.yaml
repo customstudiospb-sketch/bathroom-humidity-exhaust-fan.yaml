@@ -1328,3 +1328,601 @@ action:
             entity_id: !input trigger
             above: !input rising_humidity
           - "{{ (expand(fan_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0) or ((include_fan_speed == 'fan_low_speed_enabled') and (expand(fan_speed_low) | selectattr('state', '==', 'on') | list | count > 0)) }}"
+          - "{{ ((include_lights == 'lights_enabled') and (expand(light_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0)) or (include_lights == 'lights_disabled') }}"
+          - "{{ ((include_automation_link == 'enable_automation_link') and (expand(automation_link) | selectattr('state', '==', 'on') | list | count > 0)) or (include_automation_link == 'disable_automation_link') }}"
+        sequence:
+          - choose:
+              - alias: "Проверка: автовыключение байпаса включено и байпас включен"
+                conditions:
+                  - condition: template
+                    value_template: "{{ (include_bypass_auto_off == 'bypass_auto_off_enabled') and (states[by_pass].state == 'on') }}"
+                sequence:
+                  - alias: "Ждём заданное количество минут задержки автовыключения байпаса"
+                    delay:
+                      minutes: !input bypass_auto_off_delay
+                  - alias: "Выключить байпас"
+                    action: homeassistant.turn_off
+                    entity_id: !input by_pass
+                  - stop: "Остановить автоматизацию"
+          - alias: "Ждём падения производной влажности или истечения таймаута"
+            wait_for_trigger:
+              - trigger: numeric_state
+                entity_id: !input trigger
+                below: !input falling_humidity
+            timeout:
+              minutes: !input time_out
+          - alias: "Параллельные действия для вентилятора и света"
+            parallel:
+              - sequence:
+                  - alias: "Ждём заданное количество минут задержки времени"
+                    delay:
+                      minutes: !input time_delay
+                  - alias: "Выключить вентилятор"
+                    action: homeassistant.turn_off
+                    target: !input fan_switch
+                  - choose:
+                      - alias: "Проверка: опция переключения на низкую скорость, затем выключение, включена"
+                        conditions:
+                          - "{{ include_fan_speed == 'fan_low_speed_enabled' }}"
+                        sequence:
+                          - alias: "Скорость вентилятора — защита выключения"
+                            action: homeassistant.turn_off
+                            entity_id: !input fan_speed_off
+                          - alias: "Низкая скорость вентилятора ВКЛ"
+                            action: homeassistant.turn_on
+                            entity_id: !input fan_speed_low
+                          - alias: "Ждём заданное количество минут задержки низкой скорости"
+                            delay:
+                              minutes: !input time_delay_low_speed
+                          - alias: "Низкая скорость вентилятора ВЫКЛ — защита"
+                            action: homeassistant.turn_off
+                            entity_id: !input fan_speed_low
+                          - alias: "Скорость вентилятора — выключение"
+                            action: homeassistant.turn_on
+                            entity_id: !input fan_speed_off
+                      - alias: "Проверка: опция выключения скорости вентилятора включена"
+                        conditions:
+                          - "{{ include_fan_speed == 'fan_speed_off_enabled' }}"
+                        sequence:
+                          - alias: "Скорость вентилятора — выключение"
+                            action: homeassistant.turn_on
+                            entity_id: !input fan_speed_off
+              - sequence:
+                  - choose:
+                      - alias: "Проверка: свет включен"
+                        conditions:
+                          - "{{ include_lights == 'lights_enabled' }}"
+                        sequence:
+                          - alias: "Ждём заданное количество минут задержки света"
+                            delay:
+                              minutes: !input light_time_delay
+                          - choose:
+                              - alias: "Если выбран плавный переход"
+                                conditions:
+                                  - condition: template
+                                    value_template: "{{ 'use_transition' in include_light_control }}"
+                                sequence:
+                                  - alias: "Выключить свет"
+                                    action: light.turn_off
+                                    target:
+                                      entity_id: "{{ light_entities }}"
+                                    data:
+                                      transition: "{{ transition_off_value }}"
+                              - alias: "Если плавный переход не выбран"
+                                conditions:
+                                  - condition: template
+                                    value_template: "{{ 'use_transition' not in include_light_control }}"
+                                sequence:
+                                  - alias: "Выключить свет"
+                                    action: light.turn_off
+                                    target:
+                                      entity_id: "{{ light_entities }}"
+              - sequence:
+                  - choose:
+                      - alias: "Проверка: связь автоматизаций включена"
+                        conditions:
+                          - "{{ include_automation_link == 'enable_automation_link' }}"
+                        sequence:
+                          - alias: "Ждём заданное количество минут задержки связи автоматизаций"
+                            delay:
+                              minutes: !input automation_link_time_delay
+                          - alias: "Выключить связь автоматизаций"
+                            action: homeassistant.turn_off
+                            target:
+                              entity_id: !input automation_link
+          - stop: "Остановить автоматизацию"
+      - alias: "Проверка: ручной триггер включен и переключатель включен"
+        conditions:
+          - "{{ (include_manual_trigger == 'enable_manual_trigger') or (include_manual_trigger == 'enable_manual_trigger_time_delay') }}"
+          - "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
+        sequence:
+          - choose:
+              - alias: "Проверка ручного триггера с защитой выбран"
+                conditions:
+                  - "{{ include_manual_trigger == 'enable_manual_trigger' }}"
+                sequence:
+                  - alias: "Ждём выключения ручного триггера или истечения защиты"
+                    wait_for_trigger:
+                      - trigger: state
+                        entity_id: !input manual_trigger
+                        from: "on"
+                        to: "off"
+                    timeout:
+                      minutes: !input time_out
+                  - choose:
+                      - alias: "Проверка: ручной триггер всё ещё включен — выключить его"
+                        conditions:
+                          - "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
+                        sequence:
+                          - alias: "Выключить ручной триггер"
+                            action: homeassistant.turn_off
+                            entity_id: !input manual_trigger
+              - alias: "Проверка ручного триггера с таймером выбрана"
+                conditions:
+                  - "{{ include_manual_trigger == 'enable_manual_trigger_time_delay' }}"
+                sequence:
+                  - alias: "Ждём выключения ручного триггера или истечения таймера"
+                    wait_for_trigger:
+                      - trigger: state
+                        entity_id: !input manual_trigger
+                        from: "on"
+                        to: "off"
+                    timeout:
+                      minutes: !input manual_trigger_default_time_delay
+                  - choose:
+                      - alias: "Проверка: ручной триггер всё ещё включен — выключить его"
+                        conditions:
+                          - "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
+                        sequence:
+                          - alias: "Выключить ручной триггер"
+                            action: homeassistant.turn_off
+                            entity_id: !input manual_trigger
+          - alias: "Параллельные действия для вентилятора, света и связи автоматизаций"
+            parallel:
+              - sequence:
+                  - alias: "Ждём истечения задержки времени"
+                    delay:
+                      minutes: !input time_delay
+                  - alias: "Выключить вентилятор"
+                    action: homeassistant.turn_off
+                    target: !input fan_switch
+                  - choose:
+                      - alias: "Проверка: опция переключения на низкую скорость, затем выключение, включена"
+                        conditions:
+                          - "{{ include_fan_speed == 'fan_low_speed_enabled' }}"
+                        sequence:
+                          - alias: "Скорость вентилятора — защита выключения"
+                            action: homeassistant.turn_off
+                            entity_id: !input fan_speed_off
+                          - alias: "Низкая скорость вентилятора ВКЛ"
+                            action: homeassistant.turn_on
+                            entity_id: !input fan_speed_low
+                          - alias: "Ждём истечения задержки низкой скорости"
+                            delay:
+                              minutes: !input time_delay_low_speed
+                          - alias: "Низкая скорость вентилятора ВЫКЛ — защита"
+                            action: homeassistant.turn_off
+                            entity_id: !input fan_speed_low
+                          - alias: "Скорость вентилятора — выключение"
+                            action: homeassistant.turn_on
+                            entity_id: !input fan_speed_off
+                      - alias: "Проверка: опция выключения скорости вентилятора включена"
+                        conditions:
+                          - "{{ include_fan_speed == 'fan_speed_off_enabled' }}"
+                        sequence:
+                          - alias: "Скорость вентилятора — выключение"
+                            action: homeassistant.turn_on
+                            entity_id: !input fan_speed_off
+              - sequence:
+                  - choose:
+                      - alias: "Проверка: свет включен и горит"
+                        conditions:
+                          - "{{ ((include_lights == 'lights_enabled') and (expand(light_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0)) }}"
+                        sequence:
+                          - alias: "Ждём истечения задержки света"
+                            delay:
+                              minutes: !input light_time_delay
+                          - choose:
+                              - alias: "Если выбран плавный переход"
+                                conditions:
+                                  - condition: template
+                                    value_template: "{{ 'use_transition' in include_light_control }}"
+                                sequence:
+                                  - alias: "Выключить свет"
+                                    action: light.turn_off
+                                    target:
+                                      entity_id: "{{ light_entities }}"
+                                    data:
+                                      transition: "{{ transition_off_value }}"
+                              - alias: "Если плавный переход не выбран"
+                                conditions:
+                                  - condition: template
+                                    value_template: "{{ 'use_transition' not in include_light_control }}"
+                                sequence:
+                                  - alias: "Выключить свет"
+                                    action: light.turn_off
+                                    target:
+                                      entity_id: "{{ light_entities }}"
+              - sequence:
+                  - choose:
+                      - alias: "Проверка: связь автоматизаций включена"
+                        conditions:
+                          - "{{ ((include_automation_link == 'enable_automation_link') and (expand(automation_link) | selectattr('state', '==', 'on') | list | count > 0)) }}"
+                        sequence:
+                          - alias: "Ждём истечения задержки связи автоматизаций"
+                            delay:
+                              minutes: !input automation_link_time_delay
+                          - alias: "Выключить связь автоматизаций"
+                            action: homeassistant.turn_off
+                            target:
+                              entity_id: !input automation_link
+          - stop: "Остановить автоматизацию"
+      - alias: "Байпас включен и проверяется опция байпаса — включить вентилятор"
+        conditions:
+          - condition: trigger
+            id: 't5'
+          - condition: template
+            value_template: "{{ include_bypass == 'bypass_enabled_turn_on' }}"
+        sequence:
+          - alias: "Проверка настроек байпаса и выполнение правильного действия"
+            if:
+              - alias: "Проверка: автовыключение байпаса включено"
+                condition: template
+                value_template: "{{ include_bypass_auto_off == 'bypass_auto_off_enabled' }}"
+            then:
+              - alias: "Ждём заданное количество минут задержки автовыключения байпаса"
+                delay:
+                  minutes: !input bypass_auto_off_delay
+              - alias: "Выключить байпас"
+                action: homeassistant.turn_off
+                entity_id: !input by_pass
+              - stop: "Остановить автоматизацию"
+            else:
+              - stop: "Остановить автоматизацию"
+      - alias: "Проверка: ручной выключатель вентилятора включен и переключатель включен"
+        conditions:
+          - "{{ (include_manual_fan_switch == 'enable_manual_fan_switch') or (include_manual_fan_switch == 'enable_manual_fan_switch_auto_off') }}"
+          - "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
+        sequence:
+          - choose:
+              - alias: "Проверка: ручной выключатель вентилятора включен"
+                conditions:
+                  - "{{ include_manual_fan_switch == 'enable_manual_fan_switch' }}"
+                sequence:
+                  - alias: "Ждём выключения ручного выключателя вентилятора"
+                    wait_for_trigger:
+                      - trigger: state
+                        entity_id: !input manual_fan_switch
+                        from: "on"
+                        to: "off"
+                  - choose:
+                      - alias: "Проверка опции ручного выключателя вентилятора, выключатель включен"
+                        conditions:
+                          - "{{ (include_manual_fan_switch == 'enable_manual_fan_switch') or (include_manual_fan_switch == 'enable_manual_fan_switch_auto_off') }}"
+                          - "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
+                        sequence:
+                          - alias: "Выключить ручной выключатель вентилятора"
+                            action: homeassistant.turn_off
+                            entity_id: !input manual_fan_switch
+              - alias: "Проверка: автовыключение ручного выключателя вентилятора включено"
+                conditions:
+                  - "{{ include_manual_fan_switch == 'enable_manual_fan_switch_auto_off' }}"
+                sequence:
+                  - alias: "Ждём выключения ручного выключателя вентилятора или истечения таймера"
+                    wait_for_trigger:
+                      - trigger: state
+                        entity_id: !input manual_fan_switch
+                        from: "on"
+                        to: "off"
+                    timeout:
+                      minutes: !input manual_fan_switch_time_delay
+                  - choose:
+                      - alias: "Проверка опции ручного выключателя вентилятора, выключатель включен"
+                        conditions:
+                          - "{{ (include_manual_fan_switch == 'enable_manual_fan_switch') or (include_manual_fan_switch == 'enable_manual_fan_switch_auto_off') }}"
+                          - "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
+                        sequence:
+                          - alias: "Выключить ручной выключатель вентилятора"
+                            action: homeassistant.turn_off
+                            entity_id: !input manual_fan_switch
+          - alias: "Параллельные действия для вентилятора, света и связи автоматизаций"
+            parallel:
+              - sequence:
+                  - alias: "Выключить вентилятор"
+                    action: homeassistant.turn_off
+                    target: !input fan_switch
+                  - choose:
+                      - alias: "Проверка: опция выключения скорости вентилятора включена"
+                        conditions:
+                          - "{{ (include_fan_speed == 'fan_low_speed_enabled') or (include_fan_speed == 'fan_speed_off_enabled') }}"
+                        sequence:
+                          - alias: "Скорость вентилятора — выключение"
+                            action: homeassistant.turn_on
+                            entity_id: !input fan_speed_off
+              - sequence:
+                  - choose:
+                      - alias: "Проверка опции ручного выключателя вентилятора, выключатель включен"
+                        conditions:
+                          - "{{ (include_manual_fan_switch == 'enable_manual_fan_switch') or (include_manual_fan_switch == 'enable_manual_fan_switch_auto_off') }}"
+                          - "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
+                        sequence:
+                          - alias: "Выключить ручной выключатель вентилятора"
+                            action: homeassistant.turn_off
+                            entity_id: !input manual_fan_switch
+              - sequence:
+                  - choose:
+                      - alias: "Проверка: свет включен"
+                        conditions:
+                          - "{{ ((include_lights == 'lights_enabled') and (expand(light_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0)) }}"
+                        sequence:
+                          - choose:
+                              - alias: "Если выбран плавный переход"
+                                conditions:
+                                  - condition: template
+                                    value_template: "{{ 'use_transition' in include_light_control }}"
+                                sequence:
+                                  - alias: "Выключить свет"
+                                    action: light.turn_off
+                                    target:
+                                      entity_id: "{{ light_entities }}"
+                                    data:
+                                      transition: "{{ transition_off_value }}"
+                              - alias: "Если плавный переход не выбран"
+                                conditions:
+                                  - condition: template
+                                    value_template: "{{ 'use_transition' not in include_light_control }}"
+                                sequence:
+                                  - alias: "Выключить свет"
+                                    action: light.turn_off
+                                    target:
+                                      entity_id: "{{ light_entities }}"
+              - sequence:
+                  - choose:
+                      - alias: "Проверка: связь автоматизаций включена"
+                        conditions:
+                          - "{{ ((include_automation_link == 'enable_automation_link') and (expand(automation_link) | selectattr('state', '==', 'on') | list | count > 0)) }}"
+                        sequence:
+                          - alias: "Выключить связь автоматизаций"
+                            action: homeassistant.turn_off
+                            target:
+                              entity_id: !input automation_link
+          - stop: "Остановить автоматизацию"
+    default:
+      - choose:
+          - alias: "Проверка: ручной триггер включен и переключатель включен"
+            conditions:
+              - "{{ (include_manual_trigger == 'enable_manual_trigger') or (include_manual_trigger == 'enable_manual_trigger_time_delay') }}"
+              - "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
+            sequence:
+              - alias: "Выключить ручной триггер"
+                action: homeassistant.turn_off
+                entity_id: !input manual_trigger
+          - alias: "Проверка: ручной выключатель вентилятора включен и переключатель включен"
+            conditions:
+              - "{{ (include_manual_fan_switch == 'enable_manual_fan_switch') or (include_manual_fan_switch == 'enable_manual_fan_switch_auto_off') }}"
+              - "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
+            sequence:
+              - alias: "Выключить ручной выключатель вентилятора"
+                action: homeassistant.turn_off
+                entity_id: !input manual_fan_switch
+          - alias: "Проверка: скорости вентилятора включены"
+            conditions:
+              - "{{ include_fan_speed == 'fan_low_speed_enabled' }}"
+            sequence:
+              - alias: "Скорость вентилятора — низкая скорость — защита"
+                action: homeassistant.turn_off
+                entity_id: !input fan_speed_low
+          - alias: "Проверка: скорости вентилятора включены"
+            conditions:
+              - "{{ (include_fan_speed == 'fan_low_speed_enabled') or (include_fan_speed == 'fan_speed_off_enabled')}}"
+            sequence:
+              - alias: "Скорость вентилятора — выключение — защита"
+                action: homeassistant.turn_off
+                entity_id: !input fan_speed_off
+      - alias: "Включить вентилятор"
+        action: homeassistant.turn_on
+        target: !input fan_switch
+      - choose:
+          - alias: "Проверка: свет включен"
+            conditions:
+              - "{{ include_lights == 'lights_enabled' }}"
+            sequence:
+              - choose:
+                  - alias: "Установить плавный переход для обычного света"
+                    conditions:
+                      - condition: template
+                        value_template: "{{ ('use_transition' in include_light_control) and ('use_brightness' not in include_light_control) and ('use_colour_temperature' not in include_light_control) }}"
+                    sequence:
+                      - action: light.turn_on
+                        target:
+                          entity_id: "{{ light_entities }}"
+                        data:
+                          transition: "{{ transition_on_value }}"
+                  - alias: "Установить плавный переход и яркость для обычного света"
+                    conditions:
+                      - condition: template
+                        value_template: "{{ ('use_transition' in include_light_control) and ('use_brightness' in include_light_control) and ('use_colour_temperature' not in include_light_control) }}"
+                    sequence:
+                      - action: light.turn_on
+                        target:
+                          entity_id: "{{ light_entities }}"
+                        data:
+                          transition: "{{ transition_on_value }}"
+                          brightness_pct: "{{ brightness_value }}"
+                  - alias: "Установить плавный переход и цветовую температуру для обычного света"
+                    conditions:
+                      - condition: template
+                        value_template: "{{ ('use_transition' in include_light_control) and ('use_brightness' not in include_light_control) and ('use_colour_temperature' in include_light_control) }}"
+                    sequence:
+                      - action: light.turn_on
+                        target:
+                          entity_id: "{{ light_entities }}"
+                        data:
+                          transition: "{{ transition_on_value }}"
+                          color_temp_kelvin: "{{temperature_value}}"
+                  - alias: "Установить плавный переход, яркость и цветовую температуру для обычного света"
+                    conditions:
+                      - condition: template
+                        value_template: "{{ ('use_transition' in include_light_control) and ('use_brightness' in include_light_control) and ('use_colour_temperature' in include_light_control) }}"
+                    sequence:
+                      - action: light.turn_on
+                        target:
+                          entity_id: "{{ light_entities }}"
+                        data:
+                          transition: "{{ transition_on_value }}"
+                          brightness_pct: "{{ brightness_value }}"
+                          color_temp_kelvin: "{{temperature_value}}"
+                  - alias: "Установить яркость для обычного света"
+                    conditions:
+                      - condition: template
+                        value_template: "{{ ('use_transition' not in include_light_control) and ('use_brightness' in include_light_control) and ('use_colour_temperature' not in include_light_control) }}"
+                    sequence:
+                      - action: light.turn_on
+                        target:
+                          entity_id: "{{ light_entities }}"
+                        data:
+                          brightness_pct: "{{ brightness_value }}"
+                  - alias: "Установить цветовую температуру для обычного света"
+                    conditions:
+                      - condition: template
+                        value_template: "{{ ('use_transition' not in include_light_control) and ('use_brightness' not in include_light_control) and ('use_colour_temperature' in include_light_control) }}"
+                    sequence:
+                      - action: light.turn_on
+                        target:
+                          entity_id: "{{ light_entities }}"
+                        data:
+                          color_temp_kelvin: "{{temperature_value}}"
+                  - alias: "Установить яркость и цветовую температуру для обычного света"
+                    conditions:
+                      - condition: template
+                        value_template: "{{ ('use_transition' not in include_light_control) and ('use_brightness' in include_light_control) and ('use_colour_temperature' in include_light_control) }}"
+                    sequence:
+                      - action: light.turn_on
+                        target:
+                          entity_id: "{{ light_entities }}"
+                        data:
+                          brightness_pct: "{{ brightness_value }}"
+                          color_temp_kelvin: "{{temperature_value}}"
+                  - alias: "Установить значения по умолчанию для обычного света"
+                    conditions:
+                      - condition: template
+                        value_template: "{{ ('use_transition' not in include_light_control) and ('use_brightness' not in include_light_control) and ('use_colour_temperature' not in include_light_control) }}"
+                    sequence:
+                      - action: light.turn_on
+                        target:
+                          entity_id: "{{ light_entities }}"
+      - choose:
+          - alias: "Проверка: связь автоматизаций включена"
+            conditions:
+              - "{{ include_automation_link == 'enable_automation_link' }}"
+            sequence:
+              - alias: "Включить связь автоматизаций"
+                action: homeassistant.turn_on
+                target:
+                  entity_id: !input automation_link
+      - choose:
+          - alias: "Байпас включен — проверка опции байпаса — включить вентилятор"
+            conditions:
+              - condition: trigger
+                id: 't5'
+              - condition: template
+                value_template: "{{ include_bypass == 'bypass_enabled_turn_on' }}"
+            sequence:
+              - alias: "Проверка настроек байпаса и выполнение правильного действия"
+                if:
+                  - alias: "Проверка: автовыключение байпаса включено"
+                    condition: template
+                    value_template: "{{ include_bypass_auto_off == 'bypass_auto_off_enabled' }}"
+                then:
+                  - alias: "Ждём заданное количество минут задержки автовыключения байпаса"
+                    delay:
+                      minutes: !input bypass_auto_off_delay
+                  - alias: "Выключить байпас"
+                    action: homeassistant.turn_off
+                    entity_id: !input by_pass
+                  - stop: "Остановить автоматизацию"
+                else:
+                  - stop: "Остановить автоматизацию"
+      - alias: "Ждём падения производной влажности или истечения таймаута"
+        wait_for_trigger:
+          - trigger: numeric_state
+            entity_id: !input trigger
+            below: !input falling_humidity
+        timeout:
+          minutes: !input time_out
+      - alias: "Параллельные действия для вентилятора и света"
+        parallel:
+          - sequence:
+              - alias: "Ждём заданное количество минут задержки времени"
+                delay:
+                  minutes: !input time_delay
+              - alias: "Выключить вентилятор"
+                action: homeassistant.turn_off
+                target: !input fan_switch
+              - choose:
+                  - alias: "Проверка: опция переключения на низкую скорость, затем выключение, включена"
+                    conditions:
+                      - "{{ include_fan_speed == 'fan_low_speed_enabled' }}"
+                    sequence:
+                      - alias: "Низкая скорость вентилятора ВКЛ"
+                        action: homeassistant.turn_on
+                        entity_id: !input fan_speed_low
+                      - alias: "Ждём заданное количество минут задержки низкой скорости"
+                        delay:
+                          minutes: !input time_delay_low_speed
+                      - alias: "Низкая скорость вентилятора ВЫКЛ — защита"
+                        action: homeassistant.turn_off
+                        entity_id: !input fan_speed_low
+                      - alias: "Скорость вентилятора — выключение"
+                        action: homeassistant.turn_on
+                        entity_id: !input fan_speed_off
+                  - alias: "Проверка: опция выключения скорости вентилятора включена"
+                    conditions:
+                      - "{{ include_fan_speed == 'fan_speed_off_enabled' }}"
+                    sequence:
+                      - alias: "Скорость вентилятора — выключение"
+                        action: homeassistant.turn_on
+                        entity_id: !input fan_speed_off
+          - sequence:
+              - choose:
+                  - alias: "Проверка: свет включен"
+                    conditions:
+                      - "{{ include_lights == 'lights_enabled' }}"
+                    sequence:
+                      - alias: "Ждём заданное количество минут задержки света"
+                        delay:
+                          minutes: !input light_time_delay
+                      - choose:
+                          - alias: "Если выбран плавный переход"
+                            conditions:
+                              - condition: template
+                                value_template: "{{ 'use_transition' in include_light_control }}"
+                            sequence:
+                              - alias: "Выключить свет"
+                                action: light.turn_off
+                                target:
+                                  entity_id: "{{ light_entities }}"
+                                data:
+                                  transition: "{{ transition_off_value }}"
+                          - alias: "Если плавный переход не выбран"
+                            conditions:
+                              - condition: template
+                                value_template: "{{ 'use_transition' not in include_light_control }}"
+                            sequence:
+                              - alias: "Выключить свет"
+                                action: light.turn_off
+                                target:
+                                  entity_id: "{{ light_entities }}"
+          - sequence:
+              - choose:
+                  - alias: "Проверка: связь автоматизаций включена"
+                    conditions:
+                      - "{{ include_automation_link == 'enable_automation_link' }}"
+                    sequence:
+                      - alias: "Ждём заданное количество минут задержки связи автоматизаций"
+                        delay:
+                          minutes: !input automation_link_time_delay
+                      - alias: "Выключить связь автоматизаций"
+                        action: homeassistant.turn_off
+                        target:
+                          entity_id: !input automation_link
