@@ -1687,7 +1687,7 @@ action:
                             target:
                               entity_id: !input automation_link
           - stop: "Остановить автоматизацию"
-      default:
+    default:
       - choose:
           - alias: "Проверка: ручной триггер включен и переключатель включен"
             conditions:
