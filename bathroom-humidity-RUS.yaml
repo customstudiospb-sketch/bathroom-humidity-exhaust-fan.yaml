@@ -67,7 +67,7 @@ blueprint:
     trigger_settings:
       name: "Автотриггеры *"
       icon: mdi:cog-outline
-      description: "⚠️ Для использования автотриггера необходимо настроить датчик производной влажности. *"
+      description: "⚠️ Для использования автotриггера необходимо настроить датчик производной влажности. *"
       collapsed: true
       input:
         trigger:
@@ -110,7 +110,7 @@ blueprint:
             Включение запускает процесс автоматизации, выключение — запускает таймер задержки.
             Обратите внимание: автотриггеры могут сработать поверх ручного триггера.
 
-            Если выбран вариант 1, будет активна «Защита — максимальное время работы» в «Летнем режиме» или «Зимнем режиме», которая выключит ручной триггер, если вы забудете это сделать.
+            Если выбран вариант 1, будет активна «Защита — максимальноеت время работы» в «Летнем режиме» или «Зимнем режиме», которая выключит ручной триггер, если вы забудете это сделать.
             Вариант 2 позволяет задать отдельные таймеры автовыключения для «Летнего» и «Зимнего режимов».
             При использовании зимнего режима убедитесь, что он включён ниже в разделе «Зимний режим».
 
@@ -919,21 +919,24 @@ condition:
     conditions:
       - condition: and
         conditions:
-          - "{{ include_winter_mode == 'winter_mode_enabled' }}"
+          - condition: template
+            value_template: "{{ include_winter_mode == 'winter_mode_enabled' }}"
           - condition: template
             value_template: "{{ (now().month | string in month_winter_mode ) }}"
           - condition: trigger
             id: 't0'
       - condition: and
         conditions:
-          - "{{ (include_winter_mode == 'winter_mode_enabled') and (winter_include_max_humidity == 'maximum_humidity_enabled') }}"
+          - condition: template
+            value_template: "{{ (include_winter_mode == 'winter_mode_enabled') and (winter_include_max_humidity == 'maximum_humidity_enabled') }}"
           - condition: template
             value_template: "{{ (now().month | string in month_winter_mode ) }}"
           - condition: trigger
             id: 't1'
       - condition: and
         conditions:
-          - "{{ (expand(fan_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0) or ((include_fan_speed == 'fan_low_speed_enabled') and (expand(fan_speed_low) | selectattr('state', '==', 'on') | list | count > 0)) or ((winter_include_fan_speed == 'fan_low_speed_enabled') and (expand(fan_speed_low) | selectattr('state', '==', 'on') | list | count > 0)) or ((include_automation_link == 'enable_automation_link') and (expand(automation_link) | selectattr('state', '==', 'on') | list | count > 0)) }}"
+          - condition: template
+            value_template: "{{ (expand(fan_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0) or ((include_fan_speed == 'fan_low_speed_enabled') and (expand(fan_speed_low) | selectattr('state', '==', 'on') | list | count > 0)) or ((winter_include_fan_speed == 'fan_low_speed_enabled') and (expand(fan_speed_low) | selectattr('state', '==', 'on') | list | count > 0)) or ((include_automation_link == 'enable_automation_link') and (expand(automation_link) | selectattr('state', '==', 'on') | list | count > 0)) }}"
           - condition: trigger
             id: 't2'
       - condition: and
@@ -941,7 +944,8 @@ condition:
           - condition: trigger
             id:
               - 't2'
-          - "{{ 'winter_mode_disabled' in include_winter_mode }}"
+          - condition: template
+            value_template: "{{ 'winter_mode_disabled' in include_winter_mode }}"
           - condition: numeric_state
             entity_id: !input trigger
             above: !input rising_humidity
@@ -951,7 +955,8 @@ condition:
           - condition: trigger
             id:
               - 't2'
-          - "{{ 'winter_mode_enabled' in include_winter_mode }}"
+          - condition: template
+            value_template: "{{ 'winter_mode_enabled' in include_winter_mode }}"
           - condition: template
             value_template: "{{ (now().month | string not in month_winter_mode ) }}"
           - condition: numeric_state
@@ -963,7 +968,8 @@ condition:
           - condition: trigger
             id:
               - 't2'
-          - "{{ 'winter_mode_enabled' in include_winter_mode }}"
+          - condition: template
+            value_template: "{{ 'winter_mode_enabled' in include_winter_mode }}"
           - condition: template
             value_template: "{{ (now().month | string in month_winter_mode ) }}"
           - condition: numeric_state
@@ -975,7 +981,8 @@ condition:
           - condition: trigger
             id:
               - 't2'
-          - "{{ (include_winter_mode == 'winter_mode_enabled') and (winter_include_max_humidity == 'maximum_humidity_enabled') }}"
+          - condition: template
+            value_template: "{{ (include_winter_mode == 'winter_mode_enabled') and (winter_include_max_humidity == 'maximum_humidity_enabled') }}"
           - condition: template
             value_template: "{{ (now().month | string in month_winter_mode ) }}"
           - condition: numeric_state
@@ -987,7 +994,8 @@ condition:
           - condition: trigger
             id:
               - 't2'
-          - "{{ (include_max_humidity == 'maximum_humidity_enabled') and ('winter_mode_disabled' in include_winter_mode) }}"
+          - condition: template
+            value_template: "{{ (include_max_humidity == 'maximum_humidity_enabled') and ('winter_mode_disabled' in include_winter_mode) }}"
           - condition: numeric_state
             entity_id: !input bathroom_humidity_sensor
             above: !input max_humidity
@@ -997,7 +1005,8 @@ condition:
           - condition: trigger
             id:
               - 't2'
-          - "{{ (include_max_humidity == 'maximum_humidity_enabled') and ('winter_mode_enabled' in include_winter_mode) }}"
+          - condition: template
+            value_template: "{{ (include_max_humidity == 'maximum_humidity_enabled') and ('winter_mode_enabled' in include_winter_mode) }}"
           - condition: template
             value_template: "{{ (now().month | string not in month_winter_mode ) }}"
           - condition: numeric_state
@@ -1020,12 +1029,14 @@ condition:
         conditions:
           - condition: trigger
             id: 't3'
-          - "{{ 'winter_mode_disabled' in include_winter_mode }}"
+          - condition: template
+            value_template: "{{ 'winter_mode_disabled' in include_winter_mode }}"
       - condition: and
         conditions:
           - condition: trigger
             id: 't3'
-          - "{{ 'winter_mode_enabled' in include_winter_mode }}"
+          - condition: template
+            value_template: "{{ 'winter_mode_enabled' in include_winter_mode }}"
           - condition: template
             value_template: "{{ (now().month | string not in month_winter_mode ) }}"
       - condition: and
@@ -1038,12 +1049,14 @@ condition:
         conditions:
           - condition: trigger
             id: 't4'
-          - "{{ (include_max_humidity == 'maximum_humidity_enabled') and ('winter_mode_disabled' in include_winter_mode) }}"
+          - condition: template
+            value_template: "{{ (include_max_humidity == 'maximum_humidity_enabled') and ('winter_mode_disabled' in include_winter_mode) }}"
       - condition: and
         conditions:
           - condition: trigger
             id: 't4'
-          - "{{ (include_max_humidity == 'maximum_humidity_enabled') and ('winter_mode_enabled' in include_winter_mode) }}"
+          - condition: template
+            value_template: "{{ (include_max_humidity == 'maximum_humidity_enabled') and ('winter_mode_enabled' in include_winter_mode) }}"
           - condition: template
             value_template: "{{ (now().month | string not in month_winter_mode ) }}"
       - condition: and
@@ -1087,8 +1100,10 @@ action:
           - choose:
               - alias: "Проверка ручного триггера с защитой, ручной триггер включен"
                 conditions:
-                  - "{{ include_manual_trigger == 'enable_manual_trigger' }}"
-                  - "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
+                  - condition: template
+                    value_template: "{{ include_manual_trigger == 'enable_manual_trigger' }}"
+                  - condition: template
+                    value_template: "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
                 sequence:
                   - alias: "Ждём выключения ручного триггера или истечения защиты"
                     wait_for_trigger:
@@ -1101,15 +1116,18 @@ action:
                   - choose:
                       - alias: "Проверка: ручной триггер всё ещё включен — выключить его"
                         conditions:
-                          - "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
+                          - condition: template
+                            value_template: "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
                         sequence:
                           - alias: "Выключить ручной триггер"
                             action: homeassistant.turn_off
                             entity_id: !input manual_trigger
               - alias: "Проверка ручного триггера с таймером, ручной триггер включен"
                 conditions:
-                  - "{{ include_manual_trigger == 'enable_manual_trigger_time_delay' }}"
-                  - "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
+                  - condition: template
+                    value_template: "{{ include_manual_trigger == 'enable_manual_trigger_time_delay' }}"
+                  - condition: template
+                    value_template: "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
                 sequence:
                   - alias: "Ждём выключения ручного триггера или истечения таймера"
                     wait_for_trigger:
@@ -1122,7 +1140,8 @@ action:
                   - choose:
                       - alias: "Проверка: ручной триггер всё ещё включен — выключить его"
                         conditions:
-                          - "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
+                          - condition: template
+                            value_template: "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
                         sequence:
                           - alias: "Выключить ручной триггер"
                             action: homeassistant.turn_off
@@ -1133,12 +1152,14 @@ action:
                   - alias: "Проверка: производная влажности выше порога падения и вентилятор/свет включены"
                     condition: template
                     value_template: "{{ include_manual_fan_switch == 'enable_manual_fan_switch_auto_off' or include_manual_fan_switch == 'enable_manual_fan_switch' }}"
-                  - "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
+                  - condition: template
+                    value_template: "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
                 sequence:
                   - choose:
                       - alias: "Проверка: ручной выключатель вентилятора включен"
                         conditions:
-                          - "{{ include_manual_fan_switch == 'enable_manual_fan_switch' }}"
+                          - condition: template
+                            value_template: "{{ include_manual_fan_switch == 'enable_manual_fan_switch' }}"
                         sequence:
                           - alias: "Ждём выключения ручного выключателя вентилятора"
                             wait_for_trigger:
@@ -1148,7 +1169,8 @@ action:
                                 to: "off"
                       - alias: "Проверка: автовыключение ручного выключателя вентилятора включено"
                         conditions:
-                          - "{{ include_manual_fan_switch == 'enable_manual_fan_switch_auto_off' }}"
+                          - condition: template
+                            value_template: "{{ include_manual_fan_switch == 'enable_manual_fan_switch_auto_off' }}"
                         sequence:
                           - alias: "Ждём выключения ручного выключателя вентилятора или истечения таймера"
                             wait_for_trigger:
@@ -1167,7 +1189,8 @@ action:
                           - choose:
                               - alias: "Проверка: опция выключения скорости вентилятора включена"
                                 conditions:
-                                  - "{{ (include_fan_speed == 'fan_low_speed_enabled') or (include_fan_speed == 'fan_speed_off_enabled') }}"
+                                  - condition: template
+                                    value_template: "{{ (include_fan_speed == 'fan_low_speed_enabled') or (include_fan_speed == 'fan_speed_off_enabled') }}"
                                 sequence:
                                   - alias: "Скорость вентилятора — выключение"
                                     action: homeassistant.turn_on
@@ -1176,8 +1199,10 @@ action:
                           - choose:
                               - alias: "Проверка опции ручного выключателя вентилятора, выключатель включен"
                                 conditions:
-                                  - "{{ (include_manual_fan_switch == 'enable_manual_fan_switch') or (include_manual_fan_switch == 'enable_manual_fan_switch_auto_off') }}"
-                                  - "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
+                                  - condition: template
+                                    value_template: "{{ (include_manual_fan_switch == 'enable_manual_fan_switch') or (include_manual_fan_switch == 'enable_manual_fan_switch_auto_off') }}"
+                                  - condition: template
+                                    value_template: "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
                                 sequence:
                                   - alias: "Выключить ручной выключатель вентилятора"
                                     action: homeassistant.turn_off
@@ -1186,7 +1211,8 @@ action:
                           - choose:
                               - alias: "Проверка: свет включен"
                                 conditions:
-                                  - "{{ ((include_lights == 'lights_enabled') and (expand(light_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0)) }}"
+                                  - condition: template
+                                    value_template: "{{ ((include_lights == 'lights_enabled') and (expand(light_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0)) }}"
                                 sequence:
                                   - choose:
                                       - alias: "Если выбран плавный переход"
@@ -1213,7 +1239,8 @@ action:
                           - choose:
                               - alias: "Проверка: связь автоматизаций включена"
                                 conditions:
-                                  - "{{ ((include_automation_link == 'enable_automation_link') and (expand(automation_link) | selectattr('state', '==', 'on') | list | count > 0)) }}"
+                                  - condition: template
+                                    value_template: "{{ ((include_automation_link == 'enable_automation_link') and (expand(automation_link) | selectattr('state', '==', 'on') | list | count > 0)) }}"
                                 sequence:
                                   - alias: "Выключить связь автоматизаций"
                                     action: homeassistant.turn_off
@@ -1226,7 +1253,8 @@ action:
             condition: numeric_state
             entity_id: !input trigger
             below: !input falling_humidity
-          - "{{ (expand(fan_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0) or ((include_fan_speed == 'fan_low_speed_enabled') and (expand(fan_speed_low) | selectattr('state', '==', 'on') | list | count > 0)) or ((include_lights == 'lights_enabled') and (expand(light_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0)) or ((include_automation_link == 'enable_automation_link') and (expand(automation_link) | selectattr('state', '==', 'on') | list | count > 0)) }}"
+          - condition: template
+            value_template: "{{ (expand(fan_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0) or ((include_fan_speed == 'fan_low_speed_enabled') and (expand(fan_speed_low) | selectattr('state', '==', 'on') | list | count > 0)) or ((include_lights == 'lights_enabled') and (expand(light_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0)) or ((include_automation_link == 'enable_automation_link') and (expand(automation_link) | selectattr('state', '==', 'on') | list | count > 0)) }}"
         sequence:
           - choose:
               - alias: "Проверка: автовыключение байпаса включено и байпас включен"
@@ -1253,7 +1281,8 @@ action:
                   - choose:
                       - alias: "Проверка: опция переключения на низкую скорость, затем выключение, включена"
                         conditions:
-                          - "{{ include_fan_speed == 'fan_low_speed_enabled' }}"
+                          - condition: template
+                            value_template: "{{ include_fan_speed == 'fan_low_speed_enabled' }}"
                         sequence:
                           - alias: "Скорость вентилятора — защита выключения"
                             action: homeassistant.turn_off
@@ -1272,7 +1301,8 @@ action:
                             entity_id: !input fan_speed_off
                       - alias: "Проверка: опция выключения скорости вентилятора включена"
                         conditions:
-                          - "{{ include_fan_speed == 'fan_speed_off_enabled' }}"
+                          - condition: template
+                            value_template: "{{ include_fan_speed == 'fan_speed_off_enabled' }}"
                         sequence:
                           - alias: "Скорость вентилятора — выключение"
                             action: homeassistant.turn_on
@@ -1281,7 +1311,8 @@ action:
                   - choose:
                       - alias: "Проверка: свет включен"
                         conditions:
-                          - "{{ include_lights == 'lights_enabled' }}"
+                          - condition: template
+                            value_template: "{{ include_lights == 'lights_enabled' }}"
                         sequence:
                           - alias: "Ждём заданное количество минут задержки света"
                             delay:
@@ -1311,7 +1342,8 @@ action:
                   - choose:
                       - alias: "Проверка: связь автоматизаций включена"
                         conditions:
-                          - "{{ include_automation_link == 'enable_automation_link' }}"
+                          - condition: template
+                            value_template: "{{ include_automation_link == 'enable_automation_link' }}"
                         sequence:
                           - alias: "Ждём заданное количество минут задержки связи автоматизаций"
                             delay:
@@ -1327,9 +1359,12 @@ action:
             condition: numeric_state
             entity_id: !input trigger
             above: !input rising_humidity
-          - "{{ (expand(fan_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0) or ((include_fan_speed == 'fan_low_speed_enabled') and (expand(fan_speed_low) | selectattr('state', '==', 'on') | list | count > 0)) }}"
-          - "{{ ((include_lights == 'lights_enabled') and (expand(light_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0)) or (include_lights == 'lights_disabled') }}"
-          - "{{ ((include_automation_link == 'enable_automation_link') and (expand(automation_link) | selectattr('state', '==', 'on') | list | count > 0)) or (include_automation_link == 'disable_automation_link') }}"
+          - condition: template
+            value_template: "{{ (expand(fan_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0) or ((include_fan_speed == 'fan_low_speed_enabled') and (expand(fan_speed_low) | selectattr('state', '==', 'on') | list | count > 0)) }}"
+          - condition: template
+            value_template: "{{ ((include_lights == 'lights_enabled') and (expand(light_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0)) or (include_lights == 'lights_disabled') }}"
+          - condition: template
+            value_template: "{{ ((include_automation_link == 'enable_automation_link') and (expand(automation_link) | selectattr('state', '==', 'on') | list | count > 0)) or (include_automation_link == 'disable_automation_link') }}"
         sequence:
           - choose:
               - alias: "Проверка: автовыключение байпаса включено и байпас включен"
@@ -1363,7 +1398,8 @@ action:
                   - choose:
                       - alias: "Проверка: опция переключения на низкую скорость, затем выключение, включена"
                         conditions:
-                          - "{{ include_fan_speed == 'fan_low_speed_enabled' }}"
+                          - condition: template
+                            value_template: "{{ include_fan_speed == 'fan_low_speed_enabled' }}"
                         sequence:
                           - alias: "Скорость вентилятора — защита выключения"
                             action: homeassistant.turn_off
@@ -1382,7 +1418,8 @@ action:
                             entity_id: !input fan_speed_off
                       - alias: "Проверка: опция выключения скорости вентилятора включена"
                         conditions:
-                          - "{{ include_fan_speed == 'fan_speed_off_enabled' }}"
+                          - condition: template
+                            value_template: "{{ include_fan_speed == 'fan_speed_off_enabled' }}"
                         sequence:
                           - alias: "Скорость вентилятора — выключение"
                             action: homeassistant.turn_on
@@ -1391,7 +1428,8 @@ action:
                   - choose:
                       - alias: "Проверка: свет включен"
                         conditions:
-                          - "{{ include_lights == 'lights_enabled' }}"
+                          - condition: template
+                            value_template: "{{ include_lights == 'lights_enabled' }}"
                         sequence:
                           - alias: "Ждём заданное количество минут задержки света"
                             delay:
@@ -1421,7 +1459,8 @@ action:
                   - choose:
                       - alias: "Проверка: связь автоматизаций включена"
                         conditions:
-                          - "{{ include_automation_link == 'enable_automation_link' }}"
+                          - condition: template
+                            value_template: "{{ include_automation_link == 'enable_automation_link' }}"
                         sequence:
                           - alias: "Ждём заданное количество минут задержки связи автоматизаций"
                             delay:
@@ -1433,13 +1472,16 @@ action:
           - stop: "Остановить автоматизацию"
       - alias: "Проверка: ручной триггер включен и переключатель включен"
         conditions:
-          - "{{ (include_manual_trigger == 'enable_manual_trigger') or (include_manual_trigger == 'enable_manual_trigger_time_delay') }}"
-          - "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
+          - condition: template
+            value_template: "{{ (include_manual_trigger == 'enable_manual_trigger') or (include_manual_trigger == 'enable_manual_trigger_time_delay') }}"
+          - condition: template
+            value_template: "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
         sequence:
           - choose:
               - alias: "Проверка ручного триггера с защитой выбран"
                 conditions:
-                  - "{{ include_manual_trigger == 'enable_manual_trigger' }}"
+                  - condition: template
+                    value_template: "{{ include_manual_trigger == 'enable_manual_trigger' }}"
                 sequence:
                   - alias: "Ждём выключения ручного триггера или истечения защиты"
                     wait_for_trigger:
@@ -1452,14 +1494,16 @@ action:
                   - choose:
                       - alias: "Проверка: ручной триггер всё ещё включен — выключить его"
                         conditions:
-                          - "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
+                          - condition: template
+                            value_template: "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
                         sequence:
                           - alias: "Выключить ручной триггер"
                             action: homeassistant.turn_off
                             entity_id: !input manual_trigger
               - alias: "Проверка ручного триггера с таймером выбрана"
                 conditions:
-                  - "{{ include_manual_trigger == 'enable_manual_trigger_time_delay' }}"
+                  - condition: template
+                    value_template: "{{ include_manual_trigger == 'enable_manual_trigger_time_delay' }}"
                 sequence:
                   - alias: "Ждём выключения ручного триггера или истечения таймера"
                     wait_for_trigger:
@@ -1472,7 +1516,8 @@ action:
                   - choose:
                       - alias: "Проверка: ручной триггер всё ещё включен — выключить его"
                         conditions:
-                          - "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
+                          - condition: template
+                            value_template: "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
                         sequence:
                           - alias: "Выключить ручной триггер"
                             action: homeassistant.turn_off
@@ -1489,7 +1534,8 @@ action:
                   - choose:
                       - alias: "Проверка: опция переключения на низкую скорость, затем выключение, включена"
                         conditions:
-                          - "{{ include_fan_speed == 'fan_low_speed_enabled' }}"
+                          - condition: template
+                            value_template: "{{ include_fan_speed == 'fan_low_speed_enabled' }}"
                         sequence:
                           - alias: "Скорость вентилятора — защита выключения"
                             action: homeassistant.turn_off
@@ -1508,7 +1554,8 @@ action:
                             entity_id: !input fan_speed_off
                       - alias: "Проверка: опция выключения скорости вентилятора включена"
                         conditions:
-                          - "{{ include_fan_speed == 'fan_speed_off_enabled' }}"
+                          - condition: template
+                            value_template: "{{ include_fan_speed == 'fan_speed_off_enabled' }}"
                         sequence:
                           - alias: "Скорость вентилятора — выключение"
                             action: homeassistant.turn_on
@@ -1517,7 +1564,8 @@ action:
                   - choose:
                       - alias: "Проверка: свет включен и горит"
                         conditions:
-                          - "{{ ((include_lights == 'lights_enabled') and (expand(light_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0)) }}"
+                          - condition: template
+                            value_template: "{{ ((include_lights == 'lights_enabled') and (expand(light_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0)) }}"
                         sequence:
                           - alias: "Ждём истечения задержки света"
                             delay:
@@ -1547,7 +1595,8 @@ action:
                   - choose:
                       - alias: "Проверка: связь автоматизаций включена"
                         conditions:
-                          - "{{ ((include_automation_link == 'enable_automation_link') and (expand(automation_link) | selectattr('state', '==', 'on') | list | count > 0)) }}"
+                          - condition: template
+                            value_template: "{{ ((include_automation_link == 'enable_automation_link') and (expand(automation_link) | selectattr('state', '==', 'on') | list | count > 0)) }}"
                         sequence:
                           - alias: "Ждём истечения задержки связи автоматизаций"
                             delay:
@@ -1581,13 +1630,16 @@ action:
               - stop: "Остановить автоматизацию"
       - alias: "Проверка: ручной выключатель вентилятора включен и переключатель включен"
         conditions:
-          - "{{ (include_manual_fan_switch == 'enable_manual_fan_switch') or (include_manual_fan_switch == 'enable_manual_fan_switch_auto_off') }}"
-          - "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
+          - condition: template
+            value_template: "{{ (include_manual_fan_switch == 'enable_manual_fan_switch') or (include_manual_fan_switch == 'enable_manual_fan_switch_auto_off') }}"
+          - condition: template
+            value_template: "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
         sequence:
           - choose:
               - alias: "Проверка: ручной выключатель вентилятора включен"
                 conditions:
-                  - "{{ include_manual_fan_switch == 'enable_manual_fan_switch' }}"
+                  - condition: template
+                    value_template: "{{ include_manual_fan_switch == 'enable_manual_fan_switch' }}"
                 sequence:
                   - alias: "Ждём выключения ручного выключателя вентилятора"
                     wait_for_trigger:
@@ -1598,15 +1650,18 @@ action:
                   - choose:
                       - alias: "Проверка опции ручного выключателя вентилятора, выключатель включен"
                         conditions:
-                          - "{{ (include_manual_fan_switch == 'enable_manual_fan_switch') or (include_manual_fan_switch == 'enable_manual_fan_switch_auto_off') }}"
-                          - "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
+                          - condition: template
+                            value_template: "{{ (include_manual_fan_switch == 'enable_manual_fan_switch') or (include_manual_fan_switch == 'enable_manual_fan_switch_auto_off') }}"
+                          - condition: template
+                            value_template: "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
                         sequence:
                           - alias: "Выключить ручной выключатель вентилятора"
                             action: homeassistant.turn_off
                             entity_id: !input manual_fan_switch
               - alias: "Проверка: автовыключение ручного выключателя вентилятора включено"
                 conditions:
-                  - "{{ include_manual_fan_switch == 'enable_manual_fan_switch_auto_off' }}"
+                  - condition: template
+                    value_template: "{{ include_manual_fan_switch == 'enable_manual_fan_switch_auto_off' }}"
                 sequence:
                   - alias: "Ждём выключения ручного выключателя вентилятора или истечения таймера"
                     wait_for_trigger:
@@ -1619,8 +1674,10 @@ action:
                   - choose:
                       - alias: "Проверка опции ручного выключателя вентилятора, выключатель включен"
                         conditions:
-                          - "{{ (include_manual_fan_switch == 'enable_manual_fan_switch') or (include_manual_fan_switch == 'enable_manual_fan_switch_auto_off') }}"
-                          - "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
+                          - condition: template
+                            value_template: "{{ (include_manual_fan_switch == 'enable_manual_fan_switch') or (include_manual_fan_switch == 'enable_manual_fan_switch_auto_off') }}"
+                          - condition: template
+                            value_template: "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
                         sequence:
                           - alias: "Выключить ручной выключатель вентилятора"
                             action: homeassistant.turn_off
@@ -1634,7 +1691,8 @@ action:
                   - choose:
                       - alias: "Проверка: опция выключения скорости вентилятора включена"
                         conditions:
-                          - "{{ (include_fan_speed == 'fan_low_speed_enabled') or (include_fan_speed == 'fan_speed_off_enabled') }}"
+                          - condition: template
+                            value_template: "{{ (include_fan_speed == 'fan_low_speed_enabled') or (include_fan_speed == 'fan_speed_off_enabled') }}"
                         sequence:
                           - alias: "Скорость вентилятора — выключение"
                             action: homeassistant.turn_on
@@ -1643,8 +1701,10 @@ action:
                   - choose:
                       - alias: "Проверка опции ручного выключателя вентилятора, выключатель включен"
                         conditions:
-                          - "{{ (include_manual_fan_switch == 'enable_manual_fan_switch') or (include_manual_fan_switch == 'enable_manual_fan_switch_auto_off') }}"
-                          - "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
+                          - condition: template
+                            value_template: "{{ (include_manual_fan_switch == 'enable_manual_fan_switch') or (include_manual_fan_switch == 'enable_manual_fan_switch_auto_off') }}"
+                          - condition: template
+                            value_template: "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
                         sequence:
                           - alias: "Выключить ручной выключатель вентилятора"
                             action: homeassistant.turn_off
@@ -1653,7 +1713,8 @@ action:
                   - choose:
                       - alias: "Проверка: свет включен"
                         conditions:
-                          - "{{ ((include_lights == 'lights_enabled') and (expand(light_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0)) }}"
+                          - condition: template
+                            value_template: "{{ ((include_lights == 'lights_enabled') and (expand(light_switch.entity_id) | selectattr('state', '==', 'on') | list | count > 0)) }}"
                         sequence:
                           - choose:
                               - alias: "Если выбран плавный переход"
@@ -1680,7 +1741,8 @@ action:
                   - choose:
                       - alias: "Проверка: связь автоматизаций включена"
                         conditions:
-                          - "{{ ((include_automation_link == 'enable_automation_link') and (expand(automation_link) | selectattr('state', '==', 'on') | list | count > 0)) }}"
+                          - condition: template
+                            value_template: "{{ ((include_automation_link == 'enable_automation_link') and (expand(automation_link) | selectattr('state', '==', 'on') | list | count > 0)) }}"
                         sequence:
                           - alias: "Выключить связь автоматизаций"
                             action: homeassistant.turn_off
@@ -1691,30 +1753,36 @@ action:
       - choose:
           - alias: "Проверка: ручной триггер включен и переключатель включен"
             conditions:
-              - "{{ (include_manual_trigger == 'enable_manual_trigger') or (include_manual_trigger == 'enable_manual_trigger_time_delay') }}"
-              - "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
+              - condition: template
+                value_template: "{{ (include_manual_trigger == 'enable_manual_trigger') or (include_manual_trigger == 'enable_manual_trigger_time_delay') }}"
+              - condition: template
+                value_template: "{{ expand(manual_trigger) | selectattr('state', '==', 'on') | list | count > 0 }}"
             sequence:
               - alias: "Выключить ручной триггер"
                 action: homeassistant.turn_off
                 entity_id: !input manual_trigger
           - alias: "Проверка: ручной выключатель вентилятора включен и переключатель включен"
             conditions:
-              - "{{ (include_manual_fan_switch == 'enable_manual_fan_switch') or (include_manual_fan_switch == 'enable_manual_fan_switch_auto_off') }}"
-              - "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
+              - condition: template
+                value_template: "{{ (include_manual_fan_switch == 'enable_manual_fan_switch') or (include_manual_fan_switch == 'enable_manual_fan_switch_auto_off') }}"
+              - condition: template
+                value_template: "{{ expand(manual_fan_switch) | selectattr('state', '==', 'on') | list | count > 0 }}"
             sequence:
               - alias: "Выключить ручной выключатель вентилятора"
                 action: homeassistant.turn_off
                 entity_id: !input manual_fan_switch
           - alias: "Проверка: скорости вентилятора включены"
             conditions:
-              - "{{ include_fan_speed == 'fan_low_speed_enabled' }}"
+              - condition: template
+                value_template: "{{ include_fan_speed == 'fan_low_speed_enabled' }}"
             sequence:
               - alias: "Скорость вентилятора — низкая скорость — защита"
                 action: homeassistant.turn_off
                 entity_id: !input fan_speed_low
           - alias: "Проверка: скорости вентилятора включены"
             conditions:
-              - "{{ (include_fan_speed == 'fan_low_speed_enabled') or (include_fan_speed == 'fan_speed_off_enabled')}}"
+              - condition: template
+                value_template: "{{ (include_fan_speed == 'fan_low_speed_enabled') or (include_fan_speed == 'fan_speed_off_enabled')}}"
             sequence:
               - alias: "Скорость вентилятора — выключение — защита"
                 action: homeassistant.turn_off
@@ -1725,7 +1793,8 @@ action:
       - choose:
           - alias: "Проверка: свет включен"
             conditions:
-              - "{{ include_lights == 'lights_enabled' }}"
+              - condition: template
+                value_template: "{{ include_lights == 'lights_enabled' }}"
             sequence:
               - choose:
                   - alias: "Установить плавный переход для обычного света"
@@ -1814,7 +1883,8 @@ action:
       - choose:
           - alias: "Проверка: связь автоматизаций включена"
             conditions:
-              - "{{ include_automation_link == 'enable_automation_link' }}"
+              - condition: template
+                value_template: "{{ include_automation_link == 'enable_automation_link' }}"
             sequence:
               - alias: "Включить связь автоматизаций"
                 action: homeassistant.turn_on
@@ -1862,7 +1932,8 @@ action:
               - choose:
                   - alias: "Проверка: опция переключения на низкую скорость, затем выключение, включена"
                     conditions:
-                      - "{{ include_fan_speed == 'fan_low_speed_enabled' }}"
+                      - condition: template
+                        value_template: "{{ include_fan_speed == 'fan_low_speed_enabled' }}"
                     sequence:
                       - alias: "Низкая скорость вентилятора ВКЛ"
                         action: homeassistant.turn_on
@@ -1878,7 +1949,8 @@ action:
                         entity_id: !input fan_speed_off
                   - alias: "Проверка: опция выключения скорости вентилятора включена"
                     conditions:
-                      - "{{ include_fan_speed == 'fan_speed_off_enabled' }}"
+                      - condition: template
+                        value_template: "{{ include_fan_speed == 'fan_speed_off_enabled' }}"
                     sequence:
                       - alias: "Скорость вентилятора — выключение"
                         action: homeassistant.turn_on
@@ -1887,7 +1959,8 @@ action:
               - choose:
                   - alias: "Проверка: свет включен"
                     conditions:
-                      - "{{ include_lights == 'lights_enabled' }}"
+                      - condition: template
+                        value_template: "{{ include_lights == 'lights_enabled' }}"
                     sequence:
                       - alias: "Ждём заданное количество минут задержки света"
                         delay:
@@ -1917,7 +1990,8 @@ action:
               - choose:
                   - alias: "Проверка: связь автоматизаций включена"
                     conditions:
-                      - "{{ include_automation_link == 'enable_automation_link' }}"
+                      - condition: template
+                        value_template: "{{ include_automation_link == 'enable_automation_link' }}"
                     sequence:
                       - alias: "Ждём заданное количество минут задержки связи автоматизаций"
                         delay:
